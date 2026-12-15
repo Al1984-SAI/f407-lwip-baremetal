@@ -13,10 +13,10 @@ Target hardware: **JZ-F407VET6** industrial development board
 
 | Step | Content | State |
 |---|---|---|
-| 1 | Clock 168 MHz, SysTick 1 ms, USART1 console, RMII bring-up, PHY scan/init over MDIO, link monitor | ✅ builds, needs a hardware test |
-| 2 | ETH DMA descriptors, `ethernetif` port, lwIP 2.1.3 `NO_SYS=1`, static IP, ping | ⏳ |
-| 3 | UDP echo, TCP echo (raw API) | ⏳ |
-| 4 | DHCP, link-change handling, statistics in the console | ⏳ |
+| 1 | Clock 168 MHz, SysTick 1 ms, USART1 console, RMII bring-up, PHY scan/init over MDIO, link monitor | ✅ tested on hardware: 100 Mbit/s full duplex |
+| 2 | ETH DMA descriptors, `ethernetif` port, lwIP 2.1.3 `NO_SYS=1`, static IP, ping, UDP echo (port 7) | 🧪 builds, needs a hardware test |
+| 3 | TCP echo (raw API), throughput test | ⏳ |
+| 4 | DHCP, checksum offload (IPCO/CIC), ETH RX interrupt flag | ⏳ |
 | 5 | Modbus TCP ↔ RS-485 gateway, CAN ↔ UDP bridge | 💡 |
 
 ## Repository layout
@@ -60,24 +60,35 @@ cmake --build build
 
 Open `ide/iar/f407-lwip-baremetal.eww` (EWARM 9.x). Setup notes are in [ide/iar/README.md](ide/iar/README.md).
 
-## Running step 1
+## Running
+
+Default network setup (board cable plugged straight into the PC):
+
+| | Address |
+|---|---|
+| PC Ethernet adapter | `192.168.10.1` / `255.255.255.0`, no gateway |
+| Board | `192.168.10.10` (edit `net/net_config.h`) |
 
 1. Connect a USB-RS232 adapter to the DB9 (USART1), 115200 8N1.
 2. Flash, reset. Expected console output:
 
 ```
-=== f407-lwip-baremetal v0.1.0 ===
+=== f407-lwip-baremetal v0.2.0 ===
 SYSCLK: 168000000 Hz (HSE 25 MHz + PLL)
-ETH MAC: reset OK, RMII REF_CLK present
-PHY: found at addr 1, ID 0x2000:0x5C90 (DP83848)
-PHY: init OK
-  reg 0x00 = 0x3100
-  ...
-[1834 ms] LINK UP: 100 Mbit/s full-duplex, autoneg done
+ETH: DP83848 ID 0x2000:0x5C90 at addr 1, RMII, autoneg started
+lwIP 2.1.3: IP 192.168.10.10 mask 255.255.255.0 gw 192.168.10.1
+MAC 02:80:xx:xx:xx:xx
+UDP echo: listening on port 7
+Try: ping 192.168.10.10
+[1834 ms] LINK UP: 100 Mbit/s full-duplex
 ```
 
-3. Plug and unplug the cable: link changes are printed and LED2 follows the link.
-   LED1 blinks at 1 Hz while the superloop runs. Press `r` in the terminal to dump the PHY registers.
+3. `ping 192.168.10.10` from the PC.
+4. UDP echo: send any datagram to `192.168.10.10:7`, it comes back unchanged.
+5. Console keys: `s` link state and MAC/DMA counters, `r` PHY register dump.
+
+The MAC address is locally administered and derived from the STM32 unique ID,
+so several boards can share one network.
 
 ## License
 

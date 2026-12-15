@@ -4,7 +4,7 @@ if(NOT CMAKE_TOOLCHAIN_FILE)
     set(CMAKE_TOOLCHAIN_FILE ${CMAKE_CURRENT_SOURCE_DIR}/cmake/arm-none-eabi.cmake)
 endif()
 
-project(f407-lwip-baremetal VERSION 0.1.0 LANGUAGES C ASM)
+project(f407-lwip-baremetal VERSION 0.2.0 LANGUAGES C ASM)
 
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Debug)
@@ -21,6 +21,21 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(BOARD_DIR    ${CMAKE_CURRENT_SOURCE_DIR}/board/jz_f407vet6)
 set(PLATFORM_DIR ${CMAKE_CURRENT_SOURCE_DIR}/platform)
 set(LINKER_SCRIPT ${PLATFORM_DIR}/linker/gcc/stm32f407vetx_flash.ld)
+set(LWIP_DIR     ${CMAKE_CURRENT_SOURCE_DIR}/ext/lwip)
+
+if(NOT EXISTS ${LWIP_DIR}/src/core/init.c)
+    message(FATAL_ERROR "lwIP not found. Run: git submodule update --init --recursive")
+endif()
+
+# lwIP: core + IPv4 + Ethernet (NO_SYS=1, raw API). Unused modules are
+# compiled but empty: every file is guarded by its LWIP_xxx option.
+file(GLOB LWIP_CORE_SRCS ${LWIP_DIR}/src/core/*.c)
+file(GLOB LWIP_IPV4_SRCS ${LWIP_DIR}/src/core/ipv4/*.c)
+set(LWIP_SRCS
+    ${LWIP_CORE_SRCS}
+    ${LWIP_IPV4_SRCS}
+    ${LWIP_DIR}/src/netif/ethernet.c
+)
 
 # ---------------------------------------------------------------------------
 # MCU flags
@@ -35,10 +50,16 @@ add_executable(${PROJECT_NAME}
     drivers/uart.c
     drivers/eth_mac.c
     drivers/phy_dp83848.c
+    net/ethernetif.c
+    net/net_app.c
     platform/cmsis/system_stm32f4xx.c
     platform/newlib_stubs.c
     platform/startup/gcc/startup_stm32f407xx.s
+    ${LWIP_SRCS}
 )
+
+# Third-party code: do not drown our warnings in lwIP's
+set_source_files_properties(${LWIP_SRCS} PROPERTIES COMPILE_OPTIONS "-w")
 
 set_target_properties(${PROJECT_NAME} PROPERTIES SUFFIX ".elf")
 
@@ -46,6 +67,7 @@ target_include_directories(${PROJECT_NAME} PRIVATE
     app
     drivers
     net
+    ${LWIP_DIR}/src/include
     ${BOARD_DIR}
     ${PLATFORM_DIR}/cmsis/core
     ${PLATFORM_DIR}/cmsis/device

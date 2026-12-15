@@ -28,6 +28,7 @@ CMake/GCC build. Only the startup file and the linker configuration differ:
      $PROJ_DIR$\..\..\app
      $PROJ_DIR$\..\..\drivers
      $PROJ_DIR$\..\..\net
+     $PROJ_DIR$\..\..\ext\lwip\src\include
      $PROJ_DIR$\..\..\board\jz_f407vet6
      $PROJ_DIR$\..\..\platform\cmsis\core
      $PROJ_DIR$\..\..\platform\cmsis\device
@@ -45,9 +46,17 @@ CMake/GCC build. Only the startup file and the linker configuration differ:
    | app | `app/main.c`, `app/console.c` |
    | board | `board/jz_f407vet6/board.c` |
    | drivers | `drivers/systick.c`, `drivers/uart.c`, `drivers/eth_mac.c`, `drivers/phy_dp83848.c` |
+   | net | `net/ethernetif.c`, `net/net_app.c` |
+   | lwip/core | all `ext/lwip/src/core/*.c` (not the `ipv6` folder) |
+   | lwip/ipv4 | all `ext/lwip/src/core/ipv4/*.c` |
+   | lwip/netif | `ext/lwip/src/netif/ethernet.c` only |
    | platform | `platform/cmsis/system_stm32f4xx.c`, `platform/startup/iar/startup_stm32f407xx.s` |
 
    Do **not** add `platform/newlib_stubs.c` or the GCC startup file.
+   Unused lwIP modules (dhcp, dns, igmp, altcp...) can stay in the groups:
+   each file is empty unless its `LWIP_xxx` option is enabled in `net/lwipopts.h`.
+   Optional: right-click the lwip groups → Options → C/C++ Compiler →
+   Diagnostics, suppress warnings for third-party code.
 
 Commit `*.eww`, `*.ewp`, `*.ewd`. Everything else IAR creates
 (`Debug/`, `settings/`, `*.dep`) is ignored by `.gitignore`.
