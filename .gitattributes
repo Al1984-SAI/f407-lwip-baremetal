@@ -1,0 +1,16 @@
+* text=auto
+*.c    text eol=lf
+*.h    text eol=lf
+*.s    text eol=lf
+*.ld   text eol=lf
+*.icf  text eol=lf
+*.cmake text eol=lf
+CMakeLists.txt text eol=lf
+*.md   text eol=lf
+*.yml  text eol=lf
+# IAR project files are edited by the IDE on Windows
+*.ewp  text eol=crlf
+*.eww  text eol=crlf
+*.ewd  text eol=crlf
+*.pdf  binary
+*.png  binary

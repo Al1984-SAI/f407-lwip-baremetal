@@ -1,0 +1,29 @@
+# Build output
+build*/
+*.elf
+*.hex
+*.bin
+*.map
+*.o
+*.d
+
+# IAR Embedded Workbench
+ide/iar/Debug/
+ide/iar/Release/
+ide/iar/settings/
+ide/iar/*.dep
+ide/iar/*.ewt
+*.dni
+*.wsdt
+*.cspy.bat
+*.cspy.ps1
+*.crun
+*.dbgdt
+
+# Editors / OS
+.vscode/
+!.vscode/extensions.json
+.idea/
+*.swp
+Thumbs.db
+.DS_Store
