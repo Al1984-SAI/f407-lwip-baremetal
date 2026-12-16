@@ -46,10 +46,11 @@ CMake/GCC build. Only the startup file and the linker configuration differ:
    | app | `app/main.c`, `app/console.c` |
    | board | `board/jz_f407vet6/board.c` |
    | drivers | `drivers/systick.c`, `drivers/uart.c`, `drivers/eth_mac.c`, `drivers/phy_dp83848.c` |
-   | net | `net/ethernetif.c`, `net/net_app.c` |
+   | net | `net/ethernetif.c`, `net/net_app.c`, `net/tcp_echo.c` |
    | lwip/core | all `ext/lwip/src/core/*.c` (not the `ipv6` folder) |
    | lwip/ipv4 | all `ext/lwip/src/core/ipv4/*.c` |
    | lwip/netif | `ext/lwip/src/netif/ethernet.c` only |
+   | lwip/apps | `ext/lwip/src/apps/lwiperf/lwiperf.c` |
    | platform | `platform/cmsis/system_stm32f4xx.c`, `platform/startup/iar/startup_stm32f407xx.s` |
 
    Do **not** add `platform/newlib_stubs.c` or the GCC startup file.

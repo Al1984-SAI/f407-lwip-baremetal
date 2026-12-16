@@ -27,8 +27,9 @@
 
 #define NET_HOSTNAME        "f407-lwip"
 
-/* UDP echo server port (RFC 862) */
+/* Echo servers (RFC 862) */
 #define NET_UDP_ECHO_PORT   7
+#define NET_TCP_ECHO_PORT   7
 
 /* PHY link poll period */
 #define NET_LINK_POLL_MS    200U

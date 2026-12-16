@@ -1,6 +1,6 @@
 /**
  * @file    main.c
- * @brief   Step 2: lwIP 2.1 (NO_SYS=1) on DP83848 RMII, static IP, ping + UDP echo.
+ * @brief   Step 3: lwIP 2.1 (NO_SYS=1) on DP83848 RMII: ping, UDP/TCP echo, iperf2 server.
  *
  * Console: USART1 (DB9 via MAX232), 115200 8N1.
  *   's' - link state and MAC/DMA counters
@@ -17,7 +17,7 @@
 #include "net_config.h"
 
 #define FW_NAME     "f407-lwip-baremetal"
-#define FW_VERSION  "0.2.0"
+#define FW_VERSION  "0.3.0"
 
 static void console_poll(bool net_ok)
 {

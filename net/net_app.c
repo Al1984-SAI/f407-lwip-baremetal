@@ -1,6 +1,7 @@
 /**
  * @file    net_app.c
- * @brief   Network bring-up, PHY link monitor, UDP echo (lwIP raw API).
+ * @brief   Network bring-up, PHY link monitor, services:
+ *          UDP echo (7), TCP echo (7), iperf2 server (5001). lwIP raw API.
  */
 #include "net_app.h"
 #include "net_config.h"
@@ -10,12 +11,14 @@
 #include "eth_mac.h"
 #include "phy_dp83848.h"
 #include "ethernetif.h"
+#include "tcp_echo.h"
 
 #include "lwip/init.h"
 #include "lwip/netif.h"
 #include "lwip/timeouts.h"
 #include "lwip/udp.h"
 #include "lwip/ip4_addr.h"
+#include "lwip/apps/lwiperf.h"
 #include "netif/ethernet.h"
 
 static struct netif s_netif;
@@ -59,6 +62,45 @@ static void udp_echo_init(void)
         console_printf("UDP echo: listening on port %u\n", (unsigned)NET_UDP_ECHO_PORT);
     } else {
         console_printf("UDP echo: init failed\n");
+    }
+}
+
+static void iperf_report(void *arg, enum lwiperf_report_type report_type,
+                         const ip_addr_t *local_addr, u16_t local_port,
+                         const ip_addr_t *remote_addr, u16_t remote_port,
+                         u32_t bytes_transferred, u32_t ms_duration, u32_t bandwidth_kbitpsec)
+{
+    (void)arg;
+    (void)local_addr;
+    (void)local_port;
+    (void)remote_port;
+
+    if (report_type == LWIPERF_TCP_DONE_SERVER) {
+        console_printf("iperf: %s -> %lu bytes in %lu ms = %lu.%02lu Mbit/s\n",
+                       ipaddr_ntoa(remote_addr),
+                       (unsigned long)bytes_transferred, (unsigned long)ms_duration,
+                       (unsigned long)(bandwidth_kbitpsec / 1000U),
+                       (unsigned long)((bandwidth_kbitpsec % 1000U) / 10U));
+    } else {
+        console_printf("iperf: test aborted (report type %d)\n", (int)report_type);
+    }
+}
+
+static void services_init(void)
+{
+    udp_echo_init();
+
+    if (tcp_echo_init(NET_TCP_ECHO_PORT)) {
+        console_printf("TCP echo: listening on port %u\n", (unsigned)NET_TCP_ECHO_PORT);
+    } else {
+        console_printf("TCP echo: init failed\n");
+    }
+
+    if (lwiperf_start_tcp_server_default(iperf_report, NULL) != NULL) {
+        console_printf("iperf2 server: port %u (PC: iperf -c <board ip>)\n",
+                       (unsigned)LWIPERF_TCP_PORT_DEFAULT);
+    } else {
+        console_printf("iperf2 server: init failed\n");
     }
 }
 
@@ -144,7 +186,7 @@ bool net_init(uint32_t hclk_hz)
                    s_netif.hwaddr[0], s_netif.hwaddr[1], s_netif.hwaddr[2],
                    s_netif.hwaddr[3], s_netif.hwaddr[4], s_netif.hwaddr[5]);
 
-    udp_echo_init();
+    services_init();
 
     s_hw_ok  = true;
     s_t_link = systick_ms();
@@ -172,12 +214,14 @@ void net_print_status(void)
 {
     const eth_mac_stats_t *st = eth_mac_stats();
 
-    console_printf("link %s | rx %lu err %lu rbus %lu | tx %lu busy %lu | udp echo %lu\n",
+    console_printf("link %s | rx %lu err %lu rbus %lu | tx %lu busy %lu\n",
                    s_link ? "UP" : "DOWN",
                    (unsigned long)st->rx_frames, (unsigned long)st->rx_errors,
                    (unsigned long)st->rx_buf_unavail,
-                   (unsigned long)st->tx_frames, (unsigned long)st->tx_busy,
-                   (unsigned long)s_udp_echo_count);
+                   (unsigned long)st->tx_frames, (unsigned long)st->tx_busy);
+    console_printf("udp echo %lu pkts | tcp echo %lu conn, %lu bytes\n",
+                   (unsigned long)s_udp_echo_count,
+                   (unsigned long)tcp_echo_connections(), (unsigned long)tcp_echo_bytes());
 }
 
 void net_dump_phy(void)

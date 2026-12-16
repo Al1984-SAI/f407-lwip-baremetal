@@ -4,7 +4,7 @@ if(NOT CMAKE_TOOLCHAIN_FILE)
     set(CMAKE_TOOLCHAIN_FILE ${CMAKE_CURRENT_SOURCE_DIR}/cmake/arm-none-eabi.cmake)
 endif()
 
-project(f407-lwip-baremetal VERSION 0.2.0 LANGUAGES C ASM)
+project(f407-lwip-baremetal VERSION 0.3.0 LANGUAGES C ASM)
 
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Debug)
@@ -35,6 +35,7 @@ set(LWIP_SRCS
     ${LWIP_CORE_SRCS}
     ${LWIP_IPV4_SRCS}
     ${LWIP_DIR}/src/netif/ethernet.c
+    ${LWIP_DIR}/src/apps/lwiperf/lwiperf.c
 )
 
 # ---------------------------------------------------------------------------
@@ -52,6 +53,7 @@ add_executable(${PROJECT_NAME}
     drivers/phy_dp83848.c
     net/ethernetif.c
     net/net_app.c
+    net/tcp_echo.c
     platform/cmsis/system_stm32f4xx.c
     platform/newlib_stubs.c
     platform/startup/gcc/startup_stm32f407xx.s

@@ -17,11 +17,11 @@
 #define MEM_SIZE                        (16 * 1024)
 #define MEMP_NUM_PBUF                   16
 #define MEMP_NUM_UDP_PCB                6
-#define MEMP_NUM_TCP_PCB                8
+#define MEMP_NUM_TCP_PCB                10  /* echo x4 + iperf + TIME_WAIT */
 #define MEMP_NUM_TCP_PCB_LISTEN         4
 #define MEMP_NUM_TCP_SEG                32
 #define MEMP_NUM_SYS_TIMEOUT            (LWIP_NUM_SYS_TIMEOUT_INTERNAL + 2)
-#define PBUF_POOL_SIZE                  16
+#define PBUF_POOL_SIZE                  20
 #define PBUF_POOL_BUFSIZE               1536   /* one Ethernet frame per pool pbuf */
 
 /* ---- Link layer ---------------------------------------------------------- */
@@ -39,7 +39,7 @@
 #define LWIP_UDP                        1
 #define LWIP_TCP                        1
 #define TCP_MSS                         1460
-#define TCP_WND                         (4 * TCP_MSS)
+#define TCP_WND                         (8 * TCP_MSS)   /* iperf RX throughput */
 #define TCP_SND_BUF                     (4 * TCP_MSS)
 #define TCP_SND_QUEUELEN                ((4 * TCP_SND_BUF) / TCP_MSS)
 #define IP_REASSEMBLY                   0

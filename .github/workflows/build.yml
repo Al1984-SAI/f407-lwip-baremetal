@@ -26,7 +26,7 @@ jobs:
       - name: Build
         run: cmake --build build
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v6
         with:
           name: firmware-${{ matrix.build_type }}
           path: |
