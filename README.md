@@ -15,7 +15,7 @@ Target hardware: **JZ-F407VET6** industrial development board
 |---|---|---|
 | 1 | Clock 168 MHz, SysTick 1 ms, USART1 console, RMII bring-up, PHY scan/init over MDIO, link monitor | ✅ tested on hardware: 100 Mbit/s full duplex |
 | 2 | ETH DMA descriptors, `ethernetif` port, lwIP 2.1.3 `NO_SYS=1`, static IP, ping, UDP echo (port 7) | ✅ tested: ping 1472 B 0% loss, UDP echo, 0 RX errors |
-| 3 | TCP echo (port 7, raw API), iperf2 server (port 5001) | 🧪 builds, needs a hardware test |
+| 3 | TCP echo (port 7, raw API), iperf2 server (port 5001) | ✅ tested: TCP echo, iperf RX **94.4 Mbit/s** (wire speed) |
 | 4 | DHCP, checksum offload (IPCO/CIC), ETH RX interrupt flag | ⏳ |
 | 5 | Modbus TCP ↔ RS-485 gateway, CAN ↔ UDP bridge | 💡 |
 
@@ -93,6 +93,19 @@ Try: ping 192.168.10.10
 
 The MAC address is locally administered and derived from the STM32 unique ID,
 so several boards can share one network.
+
+## Measured results (JZ-F407VET6, direct cable to PC, 100 Mbit/s full duplex)
+
+| Test | Result |
+|---|---|
+| `ping -l 1472 -n 20` | 20/20, < 1 ms |
+| UDP echo, port 7 | OK |
+| TCP echo, port 7 (PuTTY Raw) | OK |
+| iperf 2.2.2 client on PC → board, 10 s | 118 358 040 bytes in 10 029 ms = **94.40 Mbit/s** |
+| MAC/DMA counters after tests | 0 RX errors, 0 RBUS, 0 TX busy |
+
+94.4 Mbit/s is the practical TCP goodput limit of 100BASE-TX: the copy-based
+driver with software checksums is limited by the wire, not by the CPU.
 
 ## License
 
