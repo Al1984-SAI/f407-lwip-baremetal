@@ -86,6 +86,7 @@ def set_angle(degrees: int) -> str:
 
     The board confirms the command, not the physical position: the servo has
     no feedback. For a relative turn, call get_angle first.
+    Also switches auto mode off.
     """
     if not 0 <= degrees <= 180:
         raise ToolError("Angle must be from 0 to 180 degrees")
@@ -101,9 +102,40 @@ def get_angle() -> str:
 
 @mcp.tool()
 def servo_off() -> str:
-    """Release the servo: stop the pulses, so it no longer holds its position."""
+    """Release the servo: stop the pulses, so it no longer holds its position.
+
+    Also switches auto mode off.
+    """
     _command("SOFF", "OK OFF")
     return "Servo released"
+
+
+@mcp.tool()
+def set_auto(degrees: int) -> str:
+    """Switch auto mode on: the board itself reacts to the PIR sensor.
+
+    On each new motion the servo turns to 'degrees' (0 to 180); when the PIR
+    output drops (about 8 s after the last motion) it returns to 90. The servo
+    does not move until the next motion starts. set_angle and servo_off
+    switch auto mode off.
+    """
+    if not 0 <= degrees <= 180:
+        raise ToolError("Angle must be from 0 to 180 degrees")
+    _command(f"A{degrees}", f"OK A{degrees}")
+    return f"Auto mode on: motion -> {degrees} degrees, no motion -> 90"
+
+
+@mcp.tool()
+def auto_off() -> str:
+    """Switch auto mode off. The servo stays where it is."""
+    _command("AOFF", "OK AOFF")
+    return "Auto mode off"
+
+
+@mcp.tool()
+def get_auto() -> str:
+    """Return the auto mode angle, or OFF if auto mode is off."""
+    return _command("A?", "A ")[2:]
 
 
 @mcp.tool()

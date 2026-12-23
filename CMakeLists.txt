@@ -4,7 +4,7 @@ if(NOT CMAKE_TOOLCHAIN_FILE)
     set(CMAKE_TOOLCHAIN_FILE ${CMAKE_CURRENT_SOURCE_DIR}/cmake/arm-none-eabi.cmake)
 endif()
 
-project(f407-lwip-baremetal VERSION 0.4.0 LANGUAGES C ASM)
+project(f407-lwip-baremetal VERSION 0.5.0 LANGUAGES C ASM)
 
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Debug)
