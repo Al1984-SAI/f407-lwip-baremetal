@@ -64,3 +64,20 @@ Gotchas:
 | Debug | JTAG 20-pin | | SWD on PA13/PA14 |
 
 The TJA1050 RXD outputs are 5 V. PD0 and PB5 are 5 V tolerant (FT), so this is fine.
+
+## Servo, PIR and OV7670 camera (jumper wires, headers P4 and P5)
+
+| Signal | Pin | Header | Note |
+|---|---|---|---|
+| Servo SG90 | PB1 | P5 "B1" | TIM3_CH4, separate 5 V supply, common GND |
+| PIR SR505 OUT | PA0 | P4 "A0" | 5 V supply, 3.3 V output |
+| Camera D0..D7 | PD8..PD15 | P5 "D8".."D15" | one port, read by DMA |
+| Camera HS (HREF) | PD4 | P4 "D4" | must be on port D, sampled with the data |
+| Camera PLK (PCLK) | PC6 | P5 "C6" | TIM8_CH1 capture -> DMA2 Stream2 channel 7 |
+| Camera XLK (XCLK) | PA8 | P5 "A8" | MCO1, 12.5 MHz |
+| Camera VS (VSYNC) | PB7 | P4 "B7" | EXTI7 |
+| Camera SCL / SDA | PC0 / PA3 | P4 "C0" / "A3" | bit-banged SCCB, internal pull-ups |
+| Camera RET / PWDN | PA5 / PA6 | P4 "A5" / "A6" | |
+| Camera 3.3V / DGND | 3V3 / GND | P5 | **3.3 V only** |
+
+DCMI is not used because DCMI_D5 (PB6) is not routed to the headers.

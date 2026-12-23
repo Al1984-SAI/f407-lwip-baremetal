@@ -4,7 +4,7 @@ if(NOT CMAKE_TOOLCHAIN_FILE)
     set(CMAKE_TOOLCHAIN_FILE ${CMAKE_CURRENT_SOURCE_DIR}/cmake/arm-none-eabi.cmake)
 endif()
 
-project(f407-lwip-baremetal VERSION 0.6.0 LANGUAGES C ASM)
+project(f407-lwip-baremetal VERSION 0.7.0 LANGUAGES C ASM)
 
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Debug)
@@ -50,6 +50,8 @@ add_executable(${PROJECT_NAME}
     drivers/systick.c
     drivers/uart.c
     drivers/servo.c
+    drivers/camera.c
+    drivers/cam_parser.c
     drivers/eth_mac.c
     drivers/phy_dp83848.c
     net/ethernetif.c

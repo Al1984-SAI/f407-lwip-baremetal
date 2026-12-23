@@ -12,9 +12,14 @@
  *   A?     - auto mode state         -> "A <deg>" or "A OFF"
  *   M?     - motion log              -> "M <count> <s since last>" or "M 0 -1"
  *   MCLR   - clear the motion log    -> "OK MCLR"
+ *   C?     - camera snapshot         -> "C 160 120 38400 <crc32>" + raw RGB565
+ *   CBAR   - same, but the sensor's own colour bars: checks the data wires
+ *   CTEST  - same, computed colour bars: checks the UART, no camera needed
+ *   CINIT  - configure the camera again -> "OK CAM"
+ *   CS?    - last capture statistics -> "CS <samples> <lines> <min> <max> <period ms>"
  *   s      - link state and MAC/DMA counters
  *   r      - dump PHY registers
- * Errors: "ERR RANGE", "ERR CMD".
+ * Errors: "ERR RANGE", "ERR CMD", "ERR BUSY", "ERR CAM <reason>".
  * Unsolicited: "EVT MOTION" when auto mode reacts to a PIR rising edge.
  *
  * Auto mode (off after reset): on a PIR 0->1 edge the servo turns to the
@@ -24,7 +29,7 @@
  * Motion log: every filtered PIR 0->1 edge since reset (or MCLR) is counted,
  * with auto mode on or off, and the time of the last one is kept.
  *
- * Servo: PD12 (TIM4_CH1). PIR SR505 output: PD13.
+ * Servo: PB1 (TIM3_CH4). PIR SR505 output: PA0. Camera pins: see camera.h.
  * LED1 blinks at 1 Hz (superloop alive), LED2 = Ethernet link up.
  */
 #include <stdint.h>
@@ -36,14 +41,15 @@
 #include "console.h"
 #include "gpio.h"
 #include "servo.h"
+#include "camera.h"
 #include "net_app.h"
 #include "net_config.h"
 
 #define FW_NAME     "f407-lwip-baremetal"
-#define FW_VERSION  "0.6.0"
+#define FW_VERSION  "0.7.0"
 
-#define PIR_PORT    GPIOD
-#define PIR_PIN     13U
+#define PIR_PORT    GPIOA
+#define PIR_PIN     0U
 
 #define PIR_FILTER_MS       50U     /* a new PIR level must hold this long */
 #define AUTO_RETURN_ANGLE   90      /* angle after the PIR output drops */
@@ -51,7 +57,7 @@
 #define CMD_BUF_SIZE 16U
 
 #define HELP_TEXT   "Commands: S<0..180>, SOFF, S?, P?, A<0..180>, AOFF, A?, " \
-                    "M?, MCLR, s = status, r = PHY registers\n"
+                    "M?, MCLR, C?, CBAR, CTEST, CINIT, CS?, s = status, r = PHY registers\n"
 
 static int32_t  s_auto_deg = -1;    /* auto mode target angle, -1 = off */
 static uint32_t s_motion_count;     /* filtered PIR rising edges */
@@ -117,6 +123,83 @@ static void auto_poll(void)
     }
 }
 
+/* CRC-32 as in zip and Python's zlib.crc32() */
+static uint32_t crc32(const uint8_t *data, uint32_t len)
+{
+    uint32_t crc = 0xFFFFFFFFUL;
+    uint32_t i;
+    uint32_t bit;
+
+    for (i = 0U; i < len; i++) {
+        crc ^= data[i];
+        for (bit = 0U; bit < 8U; bit++) {
+            crc = ((crc & 1U) != 0U) ? ((crc >> 1) ^ 0xEDB88320UL) : (crc >> 1);
+        }
+    }
+    return ~crc;
+}
+
+/* Header line, then the raw frame in the background */
+static void frame_send(void)
+{
+    const uint8_t *frame = camera_frame();
+
+    console_printf("C %u %u %u %08lX\n", (unsigned)CAM_WIDTH, (unsigned)CAM_HEIGHT,
+                   (unsigned)CAM_FRAME_BYTES, (unsigned long)crc32(frame, CAM_FRAME_BYTES));
+    (void)uart_console_bin_start(frame, CAM_FRAME_BYTES);
+}
+
+static void frame_request(bool bars)
+{
+    if ((camera_init_status() != CAM_OK) && (camera_init() != CAM_OK)) {
+        console_printf("ERR CAM %s\n", camera_status_text(camera_init_status()));
+        return;
+    }
+    if (!camera_start(bars)) {
+        console_printf("ERR BUSY\n");
+    }
+}
+
+/* Superloop task: send the frame when the capture is finished */
+static void camera_task(void)
+{
+    if (camera_poll() == CAM_DONE) {
+        if (camera_result() == CAM_OK) {
+            frame_send();
+        } else {
+            console_printf("ERR CAM %s\n", camera_status_text(camera_result()));
+        }
+    }
+}
+
+static void camera_command(const char *cmd)
+{
+    const cam_parser_t *st = camera_stats();
+
+    if (strcmp(cmd, "CS?") == 0) {
+        console_printf("CS %lu %lu %lu %lu %lu\n", (unsigned long)st->samples,
+                       (unsigned long)st->line, (unsigned long)st->min_len,
+                       (unsigned long)st->max_len, (unsigned long)camera_frame_period_ms());
+    } else if (uart_console_bin_busy() || camera_busy()) {
+        console_printf("ERR BUSY\n");      /* the frame buffer is in use */
+    } else if (strcmp(cmd, "C?") == 0) {
+        frame_request(false);
+    } else if (strcmp(cmd, "CBAR") == 0) {
+        frame_request(true);
+    } else if (strcmp(cmd, "CTEST") == 0) {
+        camera_fill_test();
+        frame_send();
+    } else if (strcmp(cmd, "CINIT") == 0) {
+        if (camera_init() == CAM_OK) {
+            console_printf("OK CAM\n");
+        } else {
+            console_printf("ERR CAM %s\n", camera_status_text(camera_init_status()));
+        }
+    } else {
+        console_printf("ERR CMD\n");
+    }
+}
+
 static void command_execute(const char *cmd, bool net_ok)
 {
     int32_t deg;
@@ -169,6 +252,8 @@ static void command_execute(const char *cmd, bool net_ok)
         console_printf("OK MCLR\n");
     } else if (strcmp(cmd, "P?") == 0) {
         console_printf("P%u\n", pir_read() ? 1U : 0U);
+    } else if (cmd[0] == 'C') {
+        camera_command(cmd);
     } else if (strcmp(cmd, "s") == 0) {
         if (net_ok) {
             net_print_status();
@@ -229,6 +314,8 @@ int main(void)
     console_printf("SYSCLK: %lu Hz %s\n", (unsigned long)SystemCoreClock,
                    clk_ok ? "(HSE 25 MHz + PLL)" : "(HSE/PLL FAILED, running on HSI)");
 
+    console_printf("CAM: %s\n", camera_status_text(camera_init()));
+
     net_ok = net_init(SystemCoreClock);
     if (net_ok) {
         console_printf("Try: ping %d.%d.%d.%d\n",
@@ -240,6 +327,8 @@ int main(void)
         net_poll();
         console_poll(net_ok);
         auto_poll();
+        camera_task();
+        uart_console_poll();
 
         if (systick_elapsed(&t_led, 500U)) {
             board_led_toggle(LED1);

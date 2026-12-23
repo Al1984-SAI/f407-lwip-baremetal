@@ -12,6 +12,13 @@ static volatile uint8_t  s_rx_buf[RX_BUF_SIZE];
 static volatile uint32_t s_rx_head;
 static volatile uint32_t s_rx_tail;
 
+#define TXQ_SIZE 512U       /* text queued while a binary block is being sent */
+
+static const uint8_t    *s_bin_data;
+static volatile uint32_t s_bin_left;
+static char              s_txq[TXQ_SIZE];
+static uint32_t          s_txq_len;
+
 void uart_console_init(uint32_t pclk2_hz, uint32_t baud)
 {
     RCC->AHB1ENR |= RCC_AHB1ENR_GPIOAEN;
@@ -35,11 +42,54 @@ void uart_console_init(uint32_t pclk2_hz, uint32_t baud)
     NVIC_EnableIRQ(USART1_IRQn);
 }
 
-void uart_console_putc(char c)
+static void tx_raw(char c)
 {
     while ((USART1->SR & USART_SR_TXE) == 0U) {
     }
     USART1->DR = (uint8_t)c;
+}
+
+bool uart_console_bin_busy(void)
+{
+    return s_bin_left != 0U;
+}
+
+void uart_console_poll(void)
+{
+    uint32_t i;
+
+    if ((s_txq_len == 0U) || uart_console_bin_busy()) {
+        return;
+    }
+    for (i = 0U; i < s_txq_len; i++) {
+        tx_raw(s_txq[i]);
+    }
+    s_txq_len = 0U;
+}
+
+void uart_console_putc(char c)
+{
+    if (uart_console_bin_busy()) {
+        if (s_txq_len < TXQ_SIZE) {
+            s_txq[s_txq_len] = c;
+            s_txq_len++;
+        }
+        return;
+    }
+    uart_console_poll();            /* keep the order of messages */
+    tx_raw(c);
+}
+
+bool uart_console_bin_start(const uint8_t *data, uint32_t len)
+{
+    if (uart_console_bin_busy() || (len == 0U)) {
+        return false;
+    }
+    uart_console_poll();
+    s_bin_data = data;
+    s_bin_left = len;
+    USART1->CR1 |= USART_CR1_TXEIE;
+    return true;
 }
 
 void uart_console_write(const char *s, size_t len)
@@ -82,6 +132,14 @@ void USART1_IRQHandler(void)
         if ((s_rx_head - s_rx_tail) < RX_BUF_SIZE) {
             s_rx_buf[s_rx_head & (RX_BUF_SIZE - 1U)] = b;
             s_rx_head++;
+        }
+    }
+    if (((USART1->CR1 & USART_CR1_TXEIE) != 0U) && ((sr & USART_SR_TXE) != 0U)) {
+        USART1->DR = *s_bin_data;
+        s_bin_data++;
+        s_bin_left--;
+        if (s_bin_left == 0U) {
+            USART1->CR1 &= ~USART_CR1_TXEIE;
         }
     }
 }

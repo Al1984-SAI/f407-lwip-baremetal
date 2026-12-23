@@ -1,6 +1,6 @@
 /**
  * @file    servo.h
- * @brief   Hobby servo (SG90) on TIM4_CH1, PD12 (AF2): 50 Hz PWM, 1 us resolution.
+ * @brief   Hobby servo (SG90) on TIM3_CH4, PB1 (AF2): 50 Hz PWM, 1 us resolution.
  */
 #ifndef SERVO_H
 #define SERVO_H

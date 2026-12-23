@@ -45,7 +45,7 @@ CMake/GCC build. Only the startup file and the linker configuration differ:
    |---|---|
    | app | `app/main.c`, `app/console.c` |
    | board | `board/jz_f407vet6/board.c` |
-   | drivers | `drivers/systick.c`, `drivers/uart.c`, `drivers/eth_mac.c`, `drivers/phy_dp83848.c` |
+   | drivers | `drivers/systick.c`, `drivers/uart.c`, `drivers/servo.c`, `drivers/camera.c`, `drivers/cam_parser.c`, `drivers/eth_mac.c`, `drivers/phy_dp83848.c` |
    | net | `net/ethernetif.c`, `net/net_app.c`, `net/tcp_echo.c` |
    | lwip/core | all `ext/lwip/src/core/*.c` (not the `ipv6` folder) |
    | lwip/ipv4 | all `ext/lwip/src/core/ipv4/*.c` |
