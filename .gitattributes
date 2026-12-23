@@ -7,6 +7,8 @@
 *.cmake text eol=lf
 CMakeLists.txt text eol=lf
 *.md   text eol=lf
+*.sh   text eol=lf
+*.jlink text eol=lf
 *.yml  text eol=lf
 # IAR project files are edited by the IDE on Windows
 *.ewp  text eol=crlf

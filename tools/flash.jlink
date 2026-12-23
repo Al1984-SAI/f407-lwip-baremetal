@@ -1,0 +1,6 @@
+r
+h
+loadfile build-release/f407-lwip-baremetal.hex
+r
+g
+exit
