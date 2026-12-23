@@ -1,0 +1,125 @@
+"""MCP server: lets Claude Code drive the JZ-F407VET6 board over a COM port.
+
+Install:  py -m pip install mcp pyserial
+Check without AI (moves the servo to 90):  py servo_mcp.py --test COM5
+Port for normal use comes from the SERVO_PORT environment variable.
+
+stdout belongs to the MCP protocol: never print() to it in server mode.
+"""
+import os
+import sys
+import threading
+import time
+
+import serial
+from serial.tools import list_ports
+
+try:                                    # mcp 2.x
+    from mcp.server.mcpserver import MCPServer
+    from mcp.server.mcpserver.exceptions import ToolError
+except ImportError:                     # mcp 1.x
+    from mcp.server.fastmcp import FastMCP as MCPServer
+    from mcp.server.fastmcp.exceptions import ToolError
+
+BAUD = 115200
+REPLY_TIMEOUT_S = 2.0
+
+_lock = threading.Lock()
+_ser = None
+
+
+def _open_port():
+    """Open the port on first use, so the server starts without the board."""
+    global _ser
+    if _ser is None:
+        name = os.environ.get("SERVO_PORT")
+        if not name:
+            found = ", ".join(p.device for p in list_ports.comports()) or "none"
+            raise ToolError(f"SERVO_PORT is not set. Ports found: {found}")
+        _ser = serial.Serial(name, BAUD, timeout=0.1, write_timeout=1.0)
+    return _ser
+
+
+def _close_port():
+    global _ser
+    if _ser is not None:
+        try:
+            _ser.close()
+        except Exception:
+            pass
+        _ser = None
+
+
+def _command(cmd: str, *prefixes: str) -> str:
+    """Send one line and return the reply line starting with one of prefixes.
+
+    Other lines (Ethernet link messages, boot banner) are skipped.
+    """
+    with _lock:
+        try:
+            ser = _open_port()
+            ser.reset_input_buffer()
+            ser.write((cmd + "\n").encode("ascii"))
+            deadline = time.monotonic() + REPLY_TIMEOUT_S
+            buf = b""
+            while time.monotonic() < deadline:
+                buf += ser.read(ser.in_waiting or 1)
+                while b"\n" in buf:
+                    raw, buf = buf.split(b"\n", 1)
+                    line = raw.decode("ascii", "replace").strip()
+                    if line in ("ERR RANGE", "ERR CMD"):
+                        raise ToolError(f"Board rejected '{cmd}': {line}")
+                    if line.startswith(prefixes):
+                        return line
+        except (serial.SerialException, OSError) as e:
+            _close_port()               # reopen on the next call
+            raise ToolError(f"Serial port error: {e}") from e
+    raise ToolError(f"No reply from the board to '{cmd}'. Check power, cable and port.")
+
+
+mcp = MCPServer("servo")
+
+
+@mcp.tool()
+def set_angle(degrees: int) -> str:
+    """Turn the servo to an absolute angle, 0 to 180 degrees (90 = center).
+
+    The board confirms the command, not the physical position: the servo has
+    no feedback. For a relative turn, call get_angle first.
+    """
+    if not 0 <= degrees <= 180:
+        raise ToolError("Angle must be from 0 to 180 degrees")
+    _command(f"S{degrees}", f"OK {degrees}")
+    return f"Servo commanded to {degrees} degrees"
+
+
+@mcp.tool()
+def get_angle() -> str:
+    """Return the last commanded servo angle, or OFF if the servo is released."""
+    return _command("S?", "S ")[2:]
+
+
+@mcp.tool()
+def servo_off() -> str:
+    """Release the servo: stop the pulses, so it no longer holds its position."""
+    _command("SOFF", "OK OFF")
+    return "Servo released"
+
+
+@mcp.tool()
+def get_motion() -> str:
+    """Read the PIR motion sensor. It stays active about 8 s after motion."""
+    return "motion" if _command("P?", "P0", "P1") == "P1" else "no motion"
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--test":
+        os.environ["SERVO_PORT"] = sys.argv[2]
+        try:
+            print(set_angle(90))
+            print("Angle:", get_angle())
+            print("PIR:", get_motion())
+        except ToolError as err:
+            sys.exit(f"FAILED: {err}")
+    else:
+        mcp.run()
