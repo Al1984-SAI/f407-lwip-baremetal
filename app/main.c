@@ -10,6 +10,8 @@
  *   A<deg> - auto mode on, 0..180    -> "OK A<deg>"
  *   AOFF   - auto mode off           -> "OK AOFF"
  *   A?     - auto mode state         -> "A <deg>" or "A OFF"
+ *   M?     - motion log              -> "M <count> <s since last>" or "M 0 -1"
+ *   MCLR   - clear the motion log    -> "OK MCLR"
  *   s      - link state and MAC/DMA counters
  *   r      - dump PHY registers
  * Errors: "ERR RANGE", "ERR CMD".
@@ -18,6 +20,9 @@
  * Auto mode (off after reset): on a PIR 0->1 edge the servo turns to the
  * angle given by A<deg>; when the PIR output returns to 0 the servo goes
  * back to 90. S<deg> and SOFF switch auto mode off.
+ *
+ * Motion log: every filtered PIR 0->1 edge since reset (or MCLR) is counted,
+ * with auto mode on or off, and the time of the last one is kept.
  *
  * Servo: PD12 (TIM4_CH1). PIR SR505 output: PD13.
  * LED1 blinks at 1 Hz (superloop alive), LED2 = Ethernet link up.
@@ -35,7 +40,7 @@
 #include "net_config.h"
 
 #define FW_NAME     "f407-lwip-baremetal"
-#define FW_VERSION  "0.5.0"
+#define FW_VERSION  "0.6.0"
 
 #define PIR_PORT    GPIOD
 #define PIR_PIN     13U
@@ -46,9 +51,11 @@
 #define CMD_BUF_SIZE 16U
 
 #define HELP_TEXT   "Commands: S<0..180>, SOFF, S?, P?, A<0..180>, AOFF, A?, " \
-                    "s = status, r = PHY registers\n"
+                    "M?, MCLR, s = status, r = PHY registers\n"
 
-static int32_t s_auto_deg = -1;     /* auto mode target angle, -1 = off */
+static int32_t  s_auto_deg = -1;    /* auto mode target angle, -1 = off */
+static uint32_t s_motion_count;     /* filtered PIR rising edges */
+static uint32_t s_motion_last_ms;   /* systick_ms() of the last edge */
 
 /* Parse 1..3 decimal digits and nothing else */
 static bool parse_angle(const char *s, int32_t *out)
@@ -71,9 +78,10 @@ static bool pir_read(void)
     return gpio_read(PIR_PORT, PIR_PIN) != 0U;
 }
 
-/* Superloop task: filter the PIR level and react to its edges in auto mode.
- * The level is tracked even with auto mode off, so enabling auto mode while
- * the PIR is already active waits for the next rising edge. */
+/* Superloop task: filter the PIR level, log its rising edges and react to
+ * them in auto mode. The level is tracked even with auto mode off, so
+ * enabling auto mode while the PIR is already active waits for the next
+ * rising edge. */
 static void auto_poll(void)
 {
     static bool     level;          /* filtered PIR level */
@@ -94,6 +102,8 @@ static void auto_poll(void)
     level = raw;
 
     if (level) {
+        s_motion_count++;
+        s_motion_last_ms = now;
         if (s_auto_deg >= 0) {
             (void)servo_set_angle(s_auto_deg);
             console_printf("EVT MOTION\n");
@@ -145,6 +155,18 @@ static void command_execute(const char *cmd, bool net_ok)
         } else {
             console_printf("ERR RANGE\n");
         }
+    } else if (strcmp(cmd, "M?") == 0) {
+        if (s_motion_count == 0U) {
+            console_printf("M 0 -1\n");
+        } else {
+            /* Unsigned difference stays correct across the ms counter wrap */
+            console_printf("M %lu %lu\n", (unsigned long)s_motion_count,
+                           (unsigned long)((systick_ms() - s_motion_last_ms) / 1000U));
+        }
+    } else if (strcmp(cmd, "MCLR") == 0) {
+        s_motion_count = 0U;
+        s_motion_last_ms = 0U;
+        console_printf("OK MCLR\n");
     } else if (strcmp(cmd, "P?") == 0) {
         console_printf("P%u\n", pir_read() ? 1U : 0U);
     } else if (strcmp(cmd, "s") == 0) {

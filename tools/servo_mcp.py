@@ -144,6 +144,29 @@ def get_motion() -> str:
     return "motion" if _command("P?", "P0", "P1") == "P1" else "no motion"
 
 
+@mcp.tool()
+def get_motion_log() -> str:
+    """Return how many motions the board counted and how long ago the last was.
+
+    The board counts every new motion since reset or clear_motion_log,
+    whether auto mode is on or off.
+    """
+    parts = _command("M?", "M ").split()
+    if len(parts) != 3:
+        raise ToolError(f"Unexpected reply to 'M?': {' '.join(parts)}")
+    count, ago = int(parts[1]), int(parts[2])
+    if count == 0 or ago < 0:
+        return "No motion since reset or last clear"
+    return f"{count} motion(s), last one {ago} s ago"
+
+
+@mcp.tool()
+def clear_motion_log() -> str:
+    """Reset the board's motion counter and last motion time."""
+    _command("MCLR", "OK MCLR")
+    return "Motion log cleared"
+
+
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "--test":
         os.environ["SERVO_PORT"] = sys.argv[2]
@@ -151,6 +174,7 @@ if __name__ == "__main__":
             print(set_angle(90))
             print("Angle:", get_angle())
             print("PIR:", get_motion())
+            print("Motion log:", get_motion_log())
         except ToolError as err:
             sys.exit(f"FAILED: {err}")
     else:
